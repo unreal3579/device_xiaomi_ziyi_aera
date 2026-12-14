@@ -1,4 +1,4 @@
-# Android device tree Xiaomi 13 Lite (ziyi) for OFRP Recovery
+# Android device tree Xiaomi 13 Lite (ziyi) for AERA Recovery
 
 ## Device specifications
 
