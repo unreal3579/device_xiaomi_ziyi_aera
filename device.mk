@@ -21,16 +21,6 @@
 # include (not inherit-product) the common settings - works better with device-specific files
 -include $(COMMON_PATH)/device-common.mk
 
-TW_DEFAULT_LANGUAGE     := en
-TW_USE_TOOLBOX          := true
-TW_INCLUDE_NTFS_3G      := true
-TW_INCLUDE_REPACKTOOLS  := true
-TW_INCLUDE_LIBRESETPROP := true
-TW_EXTRA_LANGUAGES      := true
-TW_EXCLUDE_APEX         := true
-TW_INCLUDE_FASTBOOTD    := true
-TW_INCLUDE_ZSTD		:= true
-
 # fastbootd needs a registered HAL service. The common tree ships a HIDL
 # implementation library without a service to register it.
 PRODUCT_PACKAGES := $(filter-out android.hardware.fastboot@1.1-impl-mock,$(PRODUCT_PACKAGES))
@@ -63,7 +53,7 @@ PRODUCT_COPY_FILES += \
     $(call find-copy-subdir-files,*,$(DEVICE_PATH)/recovery/root/,$(TARGET_COPY_OUT_RECOVERY)/root/)
 
 # some OrangeFox-specific settings
-$(call inherit-product, $(DEVICE_PATH)/fox_ziyi.mk)
+$(call inherit-product, $(DEVICE_PATH)/aera_ziyi.mk)
 #
 # WLAN related binaries may expect configuration to be elsewhere    
 BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p \
