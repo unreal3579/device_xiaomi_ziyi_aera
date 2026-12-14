@@ -1,0 +1,7 @@
+# OrangeFox sets the USB mode before it unmaps the logical partitions.
+service fastbootd /system/bin/start-fastbootd.sh
+    override
+    disabled
+    group system
+    seclabel u:r:fastbootd:s0
+    user root

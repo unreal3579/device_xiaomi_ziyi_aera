@@ -1,0 +1,9 @@
+# Battery Property
+ro.charger.enable_suspend=1
+
+# OTG
+persist.sys.isUsbOtgEnabled=true
+#
+
+# ADB / Wireless ADB
+service.adb.tcp.port=5555 

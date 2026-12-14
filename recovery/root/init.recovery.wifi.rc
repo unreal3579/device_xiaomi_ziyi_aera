@@ -1,0 +1,59 @@
+
+# WLAN initialization for Xiaomi 13 Lite (ziyi)
+# Qualcomm WCN6750 / QCA6750
+
+# Start WLAN module loader after firmware is mounted.
+on property:twrp.modules.loaded=true && property:ro.twrp.fastbootd=0
+    start wlan_setup
+
+# Start WPSS setup after WLAN modules are loaded.
+on property:twrp.wlan.drivers.loaded=true
+    write /dev/kmsg "[wlan] WLAN modules loaded"
+    setprop twrp.wlan.wpss.ready false
+    start fox-wpss-setup
+
+# Start vendor services after WPSS is running.
+on property:twrp.wlan.wpss.ready=true
+#    start vendor.rmt_storage
+#    start vendor.pd-mapper
+#    start vendor.pm-service
+    start fox-wlan-ready
+    write /dev/kmsg "[wlan] WPSS ready; vendor services held for test"
+
+# Start PM proxy after PM service is running.
+#on property:init.svc.vendor.pm-service=running
+#    start vendor.pm-proxy
+
+# Start CNSS daemon after PM proxy is running.
+on property:init.svc.vendor.pm-proxy=running
+    start vendor.cnss-daemon
+
+# Wait for actual WLAN interface registration.
+service fox-wlan-ready /system/bin/sh -c "until [ -e /sys/class/net/wlan0 ]; do sleep 1; done; setprop wifi.driver.ready true; setprop sys.fox.wlan.up 1"
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:recovery:s0
+
+# Start supplicant only when wlan0 exists.
+on property:sys.fox.wlan.up=1 && property:wifi.driver.ready=true
+    write /dev/kmsg "[wlan] wlan0 ready; starting supplicant"
+    mkdir /tmp/recovery 0777 root root
+    mkdir /tmp/recovery/sockets 0777 root root
+    symlink /data/vendor/wifi/wpa/sockets/wlan0 /tmp/recovery/sockets/wlan0
+    start wpa_supplicant
+    setprop sys.fox.wlan.up 0
+
+service wpa_supplicant /system/bin/wpa_supplicant -Dnl80211 -iwlan0 -dd -c/data/vendor/wifi/wpa/wpa_supplicant.conf -O/data/vendor/wifi/wpa/sockets
+    disabled
+    seclabel u:r:recovery:s0
+
+# WPSS initialization script.
+service fox-wpss-setup /system/bin/sh /system/bin/wlan_wpss_setup.sh
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:recovery:s0
+

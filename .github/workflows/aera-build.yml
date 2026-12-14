@@ -1,0 +1,309 @@
+name: OrangeFox Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      DEVICE_TREE_URL:
+        description: 'URL дерева устройства (пусто = этот репозиторий)'
+        required: false
+        default: ''
+      DEVICE_TREE_BRANCH:
+        description: 'Ветка дерева устройства (пусто = ветка запуска)'
+        required: false
+        default: ''
+      DEVICE_PATH:
+        description: 'DEVICE_PATH'
+        required: true
+        default: 'device/xiaomi/ziyi'
+      DEVICE_NAME:
+        description: 'DEVICE_NAME'
+        required: true
+        default: 'ziyi'
+      MAKEFILE_NAME:
+        description: 'MAKEFILE_NAME'
+        required: true
+        default: 'twrp_ziyi'
+      BUILD_TARGET:
+        description: 'BUILD_TARGET'
+        required: true
+        default: 'recovery'
+        type: choice
+        options:
+        - 'recovery'
+      FOX_BRANCH:
+        description: 'Ветка OrangeFox'
+        required: true
+        type: choice
+        options:
+        - 'fox_16.0'
+        - 'fox_16.0_wifidev'
+        default: 'fox_16.0'
+      BUILD_JOBS:
+        description: 'Число параллельных задач при сборке (-jN)'
+        required: false
+        default: '1'
+      
+jobs:
+  build:
+    if: github.event.repository.owner.id == github.event.sender.id
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      # Нужен и Soong/OrangeFox, и build/envsetup.sh: иначе reference-дерево
+      # device/xiaomi/mondrian/vendorsetup.sh падает под `bash -e` при source.
+      FOX_BUILD_DEVICE: ${{ github.event.inputs.DEVICE_NAME }}
+    steps:
+    - name: Display Run Parameters
+      run: |
+        echo "::group::User Environment Variables"
+        echo "Manifest: https://gitlab.com/OrangeFox/Manifest.git (${{ github.event.inputs.FOX_BRANCH }})"
+        echo "Device Tree URL: ${{ github.event.inputs.DEVICE_TREE_URL }}"
+        echo "Device Tree Branch: ${{ github.event.inputs.DEVICE_TREE_BRANCH }}"
+        echo "Device Path: ${{ github.event.inputs.DEVICE_PATH }}"
+        echo "Device Name: ${{ github.event.inputs.DEVICE_NAME }}"
+        echo "Makefile Name: ${{ github.event.inputs.MAKEFILE_NAME }}"
+        echo "Build Target: ${{ github.event.inputs.BUILD_TARGET }}.img"
+        echo "FOX_BUILD_DEVICE: ${{ github.event.inputs.DEVICE_NAME }}"
+        echo "::endgroup::"
+
+    # You might want to Checkout your repo first, but not mandatory
+    - name: Check Out
+      uses: actions/checkout@v7
+
+    # Cleanup The Actions Workspace Using Custom Composite Run Actions
+    - name: Cleanup
+      uses: rokibhasansagar/slimhub_actions@main
+      # That's it! Now use your normal steps
+
+    - name: Prepare the environment
+      run: |
+        sudo apt update && sudo apt upgrade -y
+        DEBIAN_FRONTEND=noninteractive sudo apt install -yq \
+            linux-modules-$(uname -r) \
+            gperf gcc-multilib gcc-10-multilib g++-multilib g++-10-multilib \
+            libc6-dev lib32ncurses-dev x11proto-core-dev libx11-dev tree lib32z-dev libgl1-mesa-dev libxml2-utils \
+            xsltproc bc ccache lib32readline-dev lib32z1-dev liblz4-tool libncurses-dev libsdl1.2-dev \
+            build-essential libgtk-3-dev libglu1-mesa-dev freeglut3-dev git libxml2 lzop pngcrush schedtool squashfs-tools \
+            imagemagick libbz2-dev lzma ncftp qemu-user-static libstdc++-10-dev libncurses6 python3 tar
+
+    - name: Install OpenJDK
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'zulu'
+        java-version: '11'
+
+    - name: Install repo
+      run: |
+        mkdir ~/bin
+        curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+        chmod a+x ~/bin/repo
+        sudo ln -sf ~/bin/repo /usr/bin/repo
+
+    - name: Initialize repo
+      run: |
+        mkdir workspace
+        cd workspace
+        echo "workspace-folder=$(pwd)" >> $GITHUB_OUTPUT
+        git config --global user.name "unreal3579"
+        git config --global user.email "unreal3579@bk.ru"
+        repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0
+      id: pwd
+
+    - name: Clone device tree
+      run: |
+        url="${{ github.event.inputs.DEVICE_TREE_URL }}"
+        [ -z "$url" ] && url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+        br="${{ github.event.inputs.DEVICE_TREE_BRANCH }}"
+        [ -z "$br" ] && br="${{ github.ref_name }}"
+        git clone "$url" -b "$br" ./${{ github.event.inputs.DEVICE_PATH }}
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
+    - name: Repo Sync
+      run: |
+        repo sync -j$(nproc --all) --no-tags --current-branch
+      working-directory: workspace
+
+    - name: Switch Recovery branch
+      if: github.event.inputs.FOX_BRANCH == 'fox_16.0_wifidev'
+      run: |
+        cd bootable/recovery
+        orig=$(git rev-parse HEAD)
+        git fetch --depth=1 https://gitlab.com/OrangeFox/bootable/Recovery.git fox_16.0_wifidev
+        echo "== diff libtar: fox_16.0 vs wifidev =="
+        git diff --stat "$orig" FETCH_HEAD -- libtar || true
+        git checkout -B fox_16.0_wifidev FETCH_HEAD
+        # libtar из wifidev не совпадает с system/vold манифеста, берём из fox_16.0
+        git checkout "$orig" -- libtar
+        git status --short | head
+        git log -1 --oneline
+      working-directory: workspace
+
+    - name: Set Swap Space
+      uses: pierotofy/set-swap-space@master
+      with:
+        swap-size-gb: 12
+
+    - name: Set up zram
+      run: |
+        if ! sudo modprobe zram; then
+          sudo apt-get update
+          sudo apt-get install -y linux-modules-extra-$(uname -r) && sudo modprobe zram ||
+            { echo "no zram on this runner"; exit 0; }
+        fi
+        size=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) * 9 / 10 ))K
+        dev=$(sudo zramctl --find --size $size --algorithm zstd)
+        sudo mkswap $dev
+        sudo swapon -p 1000 $dev
+        swapon --show
+        free -h
+
+    - name: Trim toolchain prebuilts
+      run: |
+        set -euo pipefail
+        clang=$(sed -n 's/.*ClangDefaultVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' build/soong/cc/config/global.go)
+        bindgen=$(sed -n 's/.*bindgenClangVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' build/soong/rust/bindgen.go)
+        rust=$(sed -n 's/.*RustDefaultVersion *= *"\([0-9.]*\)".*/\1/p' build/soong/rust/config/global.go)
+        echo "clang=$clang bindgen=$bindgen rust=$rust"
+        [ -n "$clang" ] && [ -n "$rust" ] || { echo "версии не найдены — ничего не удаляю"; exit 1; }
+        [ -d "prebuilts/clang/host/linux-x86/$clang" ] && [ -d "prebuilts/rust/linux-x86/$rust" ] \
+          || { echo "каталог нужной версии отсутствует — ничего не удаляю"; exit 1; }
+        (cd prebuilts/clang/host/linux-x86 && for d in */; do d=${d%/}; case "$d" in "$clang"|"$bindgen"|clang-stable|soong) ;; *) rm -rf "$d" ;; esac; done)
+        (cd prebuilts/rust && for d in */; do d=${d%/}; case "$d" in linux-x86|bootstrap|soong) ;; *) rm -rf "$d" ;; esac; done)
+        (cd prebuilts/rust/linux-x86 && for d in */; do d=${d%/}; [ "$d" = "$rust" ] || rm -rf "$d"; done)
+        echo "== после обрезки =="
+        find prebuilts/clang prebuilts/rust -name Android.bp | wc -l
+        du -sh prebuilts/clang prebuilts/rust
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
+    - name: Building recovery
+      run: |
+        set +e
+
+        if [ "${{ github.event.inputs.FOX_BRANCH }}" = "fox_16.0_wifidev" ]; then
+        export FOX_WLAN_BUILD=1
+        echo "FOX_WLAN_BUILD=1 (WiFi Dev)"
+        else
+        unset FOX_WLAN_BUILD
+        echo "FOX_WLAN_BUILD is disabled"
+        fi
+
+        export FOX_BUILD_DEVICE=ziyi
+        source build/envsetup.sh
+        set -e
+        export ALLOW_MISSING_DEPENDENCIES=true
+        export GOGC=50 GOMEMLIMIT=10GiB
+        #unset GOGC GOMEMLIMIT
+        # -k 0: не останавливаться на первой ошибке, собрать все ошибки за один прогон
+        export NINJA_ARGS="-k 0"
+        echo "== раннер =="; lscpu | grep -E "Model name|^CPU\(s\)"; uname -r; nproc; free -m | sed -n 1,3p
+        # Мониторинг ресурсов раз в 5 минут
+        (
+        while true; do
+        echo
+        echo "========== $(date +%T) =========="
+
+        echo "--- RAM / SWAP ---"
+        echo "--- $(date +%T) ---"
+        free -h
+
+        echo "--- MEMORY PRESSURE ---"
+        cat /proc/pressure/memory
+
+        echo "--- CPU PRESSURE ---"
+        cat /proc/pressure/cpu
+
+        echo "--- OOM EVENTS ---"
+        cat /proc/vmstat | grep -E 'oom_kill|pgmajfault'
+
+        echo "--- TOP MEMORY PROCESSES ---"
+        ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -12
+
+        echo "--- ZRAM ---"
+        zramctl
+
+        sleep 30
+        done
+        ) &
+
+        SECONDS=0
+        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-bp2a-eng
+        # -jN из параметра BUILD_JOBS (было -j1 как у piano: экономит память)
+        mka adbd ${{ github.event.inputs.BUILD_TARGET }}image -j${{ github.event.inputs.BUILD_JOBS }}
+        echo "Сборка заняла $((SECONDS/60)) мин при -j${{ github.event.inputs.BUILD_JOBS }}"
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
+    - name: Upload logs on failure
+      if: failure() || cancelled()
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-logs-${{ github.run_id }}
+        path: |
+          workspace/out/error.log
+          workspace/out/verbose.log.gz
+        if-no-files-found: ignore
+
+    - name: Upload to Release
+      uses: softprops/action-gh-release@v3
+      with:
+        files: | 
+          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*OrangeFox*.img
+          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*OrangeFox*.zip
+        name: ${{ github.event.inputs.DEVICE_NAME }}-${{ github.run_id }}
+        tag_name: ${{ github.run_id }}
+        body: |
+          Manifest: OrangeFox ${{ github.event.inputs.FOX_BRANCH }}
+          Device: ${{ github.event.inputs.DEVICE_NAME }}
+          Maintainer: unreal3579
+          Target: ${{ github.event.inputs.BUILD_TARGET }}.img
+      env:
+        GITHUB_TOKEN: ${{ secrets.ZIYI }}
+
+  notify:
+    name: Publish Release to Telegram
+    needs:
+      - build
+    if: needs.build.result == 'success'
+    uses: unreal3579/recovery-telegram-publisher/.github/workflows/publish.yml@main
+    with:
+      project: "orangefox"
+      release_tag: ${{ github.run_id }}
+      destination: "production"
+    secrets:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
+
+      TEST_TELEGRAM_CHAT_ID: ${{ secrets.TEST_TELEGRAM_CHAT_ID }}
+      TEST_TELEGRAM_THREAD_ID: ${{ secrets.TEST_TELEGRAM_THREAD_ID }}
+
+  notify_failure:
+    name: Notify about failed build
+    needs: build
+    if: always() && needs.build.result == 'failure'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Send Telegram notification
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: '645413702'
+          DEVICE: ${{ github.event.inputs.DEVICE_NAME }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          MESSAGE="❌ OrangeFox build failed!
+
+          📱 Device: ${DEVICE}
+          🌿 Branch: ${BRANCH}
+          🔢 Run: ${RUN_ID}
+
+          📋 <a href=\"${RUN_URL}\">View build logs</a>"
+
+          curl -fsS -X POST \
+            "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=${MESSAGE}" \
+            -d "parse_mode=HTML"
