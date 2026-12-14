@@ -154,11 +154,11 @@ jobs:
 
     - name: Building recovery
       run: |
-#        set +e
+        #set +e
         export AERA_BUILD_DEVICE=${{ github.event.inputs.DEVICE_NAME }}
         set -e
         source build/envsetup.sh
-#        set -e
+        #set -e
         export ALLOW_MISSING_DEPENDENCIES=true
         export GOGC=50 GOMEMLIMIT=10GiB
         #unset GOGC GOMEMLIMIT
