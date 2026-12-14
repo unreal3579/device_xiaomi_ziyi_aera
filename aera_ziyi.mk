@@ -19,71 +19,51 @@
 #
 
 # screen settings
-OF_SCREEN_H := 2400
-OF_STATUS_H := 99
-OF_HIDE_NOTCH := 1
-OF_STATUS_INDENT_LEFT := 56
-OF_STATUS_INDENT_RIGHT := 48
-OF_ALLOW_DISABLE_NAVBAR := 0
-OF_USE_GREEN_LED := 0
-OF_CLOCK_POS := 1
+AERA_SCREEN_H := 2400
+AERA_STATUS_H := 99
+AERA_HIDE_NOTCH := 1
+AERA_CLOCK_POS := 1
+AERA_ALLOW_DISABLE_NAVBAR := 0
+AERA_USE_GREEN_LED := 0
+AERA_STATUS_INDENT_LEFT := 56
+AERA_STATUS_INDENT_RIGHT := 48
 
 # other stuff
-OF_QUICK_BACKUP_LIST := /boot;/data;
-OF_ENABLE_LPTOOLS := 1
-OF_NO_TREBLE_COMPATIBILITY_CHECK := 1
-
-# number of list options before scrollbar creation
-OF_OPTIONS_LIST_NUM := 9
+AERA_ENABLE_LPTOOLS := 1
+AERA_NO_TREBLE_COMPATIBILITY_CHECK := 1
 
 # A/B with recovery partition
-OF_AB_DEVICE_WITH_RECOVERY_PARTITION := 1
+AERA_AB_DEVICE_WITH_RECOVERY_PARTITION := 1
 
 # ----- data format stuff -----
 # ensure that /sdcard is bind-unmounted before f2fs data repair or format
-OF_UNBIND_SDCARD_F2FS := 1
+AERA_UNBIND_SDCARD_F2FS := 1
 
 # automatically wipe /metadata after data format
-OF_WIPE_METADATA_AFTER_DATAFORMAT := 1
+AERA_WIPE_METADATA_AFTER_DATAFORMAT := 1
 
 # avoid MTP issues after data format
 # OF_BIND_MOUNT_SDCARD_ON_FORMAT := 1
 
 # don't spam the console with loop errors
-OF_LOOP_DEVICE_ERRORS_TO_LOG := 1
+AERA_LOOP_DEVICE_ERRORS_TO_LOG := 1
 
 # lz4 compression
-OF_USE_LZ4_COMPRESSION := 1 
+AERA_USE_LZ4_COMPRESSION := 1 
 
 # build all the partition tools
-OF_ENABLE_ALL_PARTITION_TOOLS := 1
-
-# enable the FRP addon
-OF_ENABLE_FRP_ADDON := 1
+AERA_ENABLE_ALL_PARTITION_TOOLS := 1
 
 # dmctl
-OF_USE_DMCTL := 1
-
-# require rebooting recovery after flashing a ROM
-OF_BLOCK_OPERATIONS_AFTER_ROM_FLASH := 1
+AERA_USE_DMCTL := 1
 
 # force unmount sdcards before rebooting
-OF_UNMOUNT_SDCARDS_BEFORE_REBOOT := 1
+AERA_UNMOUNT_SDCARDS_BEFORE_REBOOT := 1
 
 # wlan
-OF_ENABLE_WLAN := 1
-
-# gentler vibrations defaults
-OF_VIBRATION_DEFAULTS := 20,20,160
+AERA_ENABLE_WLAN := 1
 
 # don't reboot automatically after openrecoveryscript operations
-OF_DISABLE_ORS_AUTO_REBOOT := 1
-
-# wlan (override the common repo if needed)
-ifneq ($(FOX_WLAN_BUILD),1)
-   OF_ENABLE_WLAN :=
-   OF_WLAN_AP :=
-endif
+AERA_DISABLE_ORS_AUTO_REBOOT := 1
 #
-OF_MAINTAINER := unreal3579
-FOX_VARIANT := ziyi
+AERA_MAINTAINER := unreal3579

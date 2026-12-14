@@ -20,89 +20,82 @@
 
 #set -o xtrace
 FDEVICE="ziyi"
-THIS_DEVICE="${FOX_BUILD_DEVICE}"
 
 fetch_sm84xx_common_repo() {
-	local URL=https://gitlab.com/OrangeFox/device/sm84xx-common.git;
+	local URL=https://github.com/AERA-Recovery/android_device_xiaomi_sm84xx-common-AERA.git;
 	local common=device/xiaomi/sm84xx-common;
 
 	if [ ! -d $common ]; then
 		echo "Cloning $URL ... to $common";
-		git clone $URL -b fox_16.0 $common;
+		git clone $URL -b aera-16.0 $common;
 	else
 		local here=$PWD;
 		echo "Device common repository: \"$common\" found. Seeing whether there are updates ...";
 		cd $common;
-		git pull $URL fox_16.0;
+		git pull $URL aera-16.0;
 		cd $here;
 	fi
 }
 
-fox_get_target_device() {
-  if echo "$BASH_SOURCE" | grep -q "/$FDEVICE/"; then
-      FOX_BUILD_DEVICE="$FDEVICE";
-  elif set | grep BASH_ARGV | grep -w \"$FDEVICE\"; then
-      FOX_BUILD_DEVICE="$FDEVICE";
-  elif echo "${BASH_SOURCE[0]}" | grep -q "/$FDEVICE/"; then
-      FOX_BUILD_DEVICE="$FDEVICE";
-  elif echo "$0" | grep -q "$FDEVICE"; then
-      FOX_BUILD_DEVICE="$FDEVICE";
-  fi
+aera_get_target_device() {
+	export script_path="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+	if echo "$script_path" | grep -q "$FDEVICE"; then
+		AERA_BUILD_DEVICE="$FDEVICE"
+	elif echo "$0" | grep -q "$FDEVICE"; then
+		AERA_BUILD_DEVICE="$FDEVICE"
+	fi
 }
 
-if [ -z "$1" -a -z "$FOX_BUILD_DEVICE" ]; then
-   fox_get_target_device
+if [ -z "$AERA_BUILD_DEVICE" ]; then
+	aera_get_target_device
 fi
 
-if [ "$1" = "$FDEVICE" -o "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
-	if [ -z "$THIS_DEVICE" ]; then
-		echo "ERROR! This script requires bash. Run '/bin/bash' and build again."
-		exit 1
-	fi
+if [ "$AERA_BUILD_DEVICE" = "$FDEVICE" ]; then
+	echo "Detected build device: $AERA_BUILD_DEVICE"
 
+# AERA device build settings
 	# sm84xx-common
 	fetch_sm84xx_common_repo;
 
-	export FOX_USE_SPECIFIC_MAGISK_ZIP=~/Magisk/Magisk-v31.1.zip
-	export FOX_VIRTUAL_AB_DEVICE=1
-        export FOX_VANILLA_BUILD=1
-    	export FOX_ENABLE_APP_MANAGER=1
-	export FOX_RECOVERY_SYSTEM_PARTITION="/dev/block/mapper/system"
-	export FOX_RECOVERY_VENDOR_PARTITION="/dev/block/mapper/vendor"
-	export FOX_USE_BASH_SHELL=1
-	export FOX_ASH_IS_BASH=1
-	export FOX_USE_TAR_BINARY=1
-	export FOX_USE_LZ4_BINARY=1
-	export FOX_USE_SED_BINARY=1
-	export FOX_USE_XZ_UTILS=1
-    	export FOX_DELETE_AROMAFM=1
-	export FOX_USE_DATE_BINARY=1
-	export FOX_USE_BUSYBOX_BINARY=1
-	export FOX_SETTINGS_ROOT_DIRECTORY=/data/recovery
-	export FOX_MISCELLANEOUS_ROOT_DIRECTORY=/sdcard
-
+        export AERA_AB_DEVICE=1
+	export AERA_VIRTUAL_AB_DEVICE=1
+        export AERA_VANILLA_BUILD=1
+	export AERA_USE_BASH_SHELL=1
+	export AERA_ASH_IS_BASH=1
+	export AERA_USE_TAR_BINARY=1
+	export AERA_USE_LZ4_BINARY=1
+	export AERA_USE_SED_BINARY=1
+	export AERA_USE_XZ_UTILS=1
+	export AERA_USE_DATE_BINARY=1
+	export AERA_USE_BUSYBOX_BINARY=1
+	export AERA_SETTINGS_ROOT_DIRECTORY=/data/recovery
+	export AERA_MISCELLANEOUS_ROOT_DIRECTORY=/sdcard
+	export AERA_USE_NANO_EDITOR=1
+	export AERA_USE_ZSTD_BINARY=1
+        export AERA_DELETE_AROMAFM=1
+        export AERA_USE_GREP_BINARY=1
+        export AERA_MOVE_MAGISK_INSTALLER_TO_RAMDISK=1
+	export AERA_ENABLE_ROOT_MANAGER=1
+	
+	export AERA_SETTINGS_ROOT_DIRECTORY="/persist"
+	
+        export AERA_BUILD_TYPE=Beta
+	export AERA_RECOVERY_SYSTEM_PARTITION="/dev/block/mapper/system"
+	export AERA_RECOVERY_VENDOR_PARTITION="/dev/block/mapper/vendor"
+	export AERA_RESET_SETTINGS="disabled"
+	
 	# early settings
-	export FOX_ALLOW_EARLY_SETTINGS_LOAD=1
-
-	# KSU, etc.
-	export FOX_ENABLE_KERNELSU_SUPPORT=1
-	export FOX_ENABLE_KERNELSU_NEXT_SUPPORT=1
-	export FOX_ENABLE_SUKISU_SUPPORT=1
+	export AERA_ALLOW_EARLY_SETTINGS_LOAD=1
 
 	# patchelf
-	export FOX_USE_PATCHELF_BINARY=1
-
-	# compression of big binaries
-	export FOX_COMPRESS_EXECUTABLES=1
+	export AERA_USE_PATCHELF_BINARY=1
 
 	# use the latest magiskboot binary
-	export FOX_USE_UPDATED_MAGISKBOOT=1
-
-	# magisk to ramdisk
-	export FOX_MOVE_MAGISK_INSTALLER_TO_RAMDISK=1
+	export AERA_USE_UPDATED_MAGISKBOOT=1
+	
+	# AERA begins at R1.0; do not append legacy variant or patch suffixes.
+	unset AERA_VARIANT
+	unset AERA_MAINTAINER_PATCH_VERSION
 else
-	if [ -z "$FOX_BUILD_DEVICE" -a -z "$BASH_SOURCE" ]; then
-		echo "I: This script requires bash. Not processing the $FDEVICE $(basename $0)"
-	fi
+	echo "I: vendorsetup.sh skipped; device mismatch or environment issue."
 fi
-#

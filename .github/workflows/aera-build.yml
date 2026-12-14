@@ -1,4 +1,4 @@
-name: OrangeFox Build
+name: AERA Build
 
 on:
   workflow_dispatch:
@@ -30,14 +30,6 @@ on:
         type: choice
         options:
         - 'recovery'
-      FOX_BRANCH:
-        description: 'Ветка OrangeFox'
-        required: true
-        type: choice
-        options:
-        - 'fox_16.0'
-        - 'fox_16.0_wifidev'
-        default: 'fox_16.0'
       BUILD_JOBS:
         description: 'Число параллельных задач при сборке (-jN)'
         required: false
@@ -50,21 +42,19 @@ jobs:
     permissions:
       contents: write
     env:
-      # Нужен и Soong/OrangeFox, и build/envsetup.sh: иначе reference-дерево
-      # device/xiaomi/mondrian/vendorsetup.sh падает под `bash -e` при source.
-      FOX_BUILD_DEVICE: ${{ github.event.inputs.DEVICE_NAME }}
+      AERA_BUILD_DEVICE: ${{ github.event.inputs.DEVICE_NAME }}
     steps:
     - name: Display Run Parameters
       run: |
         echo "::group::User Environment Variables"
-        echo "Manifest: https://gitlab.com/OrangeFox/Manifest.git (${{ github.event.inputs.FOX_BRANCH }})"
+        echo "Manifest: https://github.com/AERA-Recovery/android_manifest.git aera-16.0"
         echo "Device Tree URL: ${{ github.event.inputs.DEVICE_TREE_URL }}"
         echo "Device Tree Branch: ${{ github.event.inputs.DEVICE_TREE_BRANCH }}"
         echo "Device Path: ${{ github.event.inputs.DEVICE_PATH }}"
         echo "Device Name: ${{ github.event.inputs.DEVICE_NAME }}"
         echo "Makefile Name: ${{ github.event.inputs.MAKEFILE_NAME }}"
         echo "Build Target: ${{ github.event.inputs.BUILD_TARGET }}.img"
-        echo "FOX_BUILD_DEVICE: ${{ github.event.inputs.DEVICE_NAME }}"
+        echo "AERA_BUILD_DEVICE: ${{ github.event.inputs.DEVICE_NAME }}"
         echo "::endgroup::"
 
     # You might want to Checkout your repo first, but not mandatory
@@ -107,7 +97,7 @@ jobs:
         echo "workspace-folder=$(pwd)" >> $GITHUB_OUTPUT
         git config --global user.name "unreal3579"
         git config --global user.email "unreal3579@bk.ru"
-        repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0
+        repo init --depth=1 -u https://github.com/AERA-Recovery/android_manifest.git -b aera-16.0
       id: pwd
 
     - name: Clone device tree
@@ -116,27 +106,13 @@ jobs:
         [ -z "$url" ] && url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
         br="${{ github.event.inputs.DEVICE_TREE_BRANCH }}"
         [ -z "$br" ] && br="${{ github.ref_name }}"
+        mkdir -p "$(dirname "${{ github.event.inputs.DEVICE_PATH }}")"
         git clone "$url" -b "$br" ./${{ github.event.inputs.DEVICE_PATH }}
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Repo Sync
       run: |
         repo sync -j$(nproc --all) --no-tags --current-branch
-      working-directory: workspace
-
-    - name: Switch Recovery branch
-      if: github.event.inputs.FOX_BRANCH == 'fox_16.0_wifidev'
-      run: |
-        cd bootable/recovery
-        orig=$(git rev-parse HEAD)
-        git fetch --depth=1 https://gitlab.com/OrangeFox/bootable/Recovery.git fox_16.0_wifidev
-        echo "== diff libtar: fox_16.0 vs wifidev =="
-        git diff --stat "$orig" FETCH_HEAD -- libtar || true
-        git checkout -B fox_16.0_wifidev FETCH_HEAD
-        # libtar из wifidev не совпадает с system/vold манифеста, берём из fox_16.0
-        git checkout "$orig" -- libtar
-        git status --short | head
-        git log -1 --oneline
       working-directory: workspace
 
     - name: Set Swap Space
@@ -178,60 +154,82 @@ jobs:
 
     - name: Building recovery
       run: |
-        set +e
-
-        if [ "${{ github.event.inputs.FOX_BRANCH }}" = "fox_16.0_wifidev" ]; then
-        export FOX_WLAN_BUILD=1
-        echo "FOX_WLAN_BUILD=1 (WiFi Dev)"
-        else
-        unset FOX_WLAN_BUILD
-        echo "FOX_WLAN_BUILD is disabled"
-        fi
-
-        export FOX_BUILD_DEVICE=ziyi
-        source build/envsetup.sh
+#        set +e
+        export AERA_BUILD_DEVICE=${{ github.event.inputs.DEVICE_NAME }}
         set -e
+        source build/envsetup.sh
+#        set -e
         export ALLOW_MISSING_DEPENDENCIES=true
         export GOGC=50 GOMEMLIMIT=10GiB
         #unset GOGC GOMEMLIMIT
         # -k 0: не останавливаться на первой ошибке, собрать все ошибки за один прогон
         export NINJA_ARGS="-k 0"
         echo "== раннер =="; lscpu | grep -E "Model name|^CPU\(s\)"; uname -r; nproc; free -m | sed -n 1,3p
-        # Мониторинг ресурсов раз в 5 минут
+        # Мониторинг ресурсов раз в 30 секунд
         (
-        while true; do
-        echo
-        echo "========== $(date +%T) =========="
+          while true; do
+            echo
+            echo "========== $(date +%T) =========="
 
-        echo "--- RAM / SWAP ---"
-        echo "--- $(date +%T) ---"
-        free -h
+            echo "--- RAM / SWAP ---"
+            free -h
 
-        echo "--- MEMORY PRESSURE ---"
-        cat /proc/pressure/memory
+            echo "--- MEMORY PRESSURE ---"
+            cat /proc/pressure/memory
 
-        echo "--- CPU PRESSURE ---"
-        cat /proc/pressure/cpu
+            echo "--- CPU PRESSURE ---"
+            cat /proc/pressure/cpu
 
-        echo "--- OOM EVENTS ---"
-        cat /proc/vmstat | grep -E 'oom_kill|pgmajfault'
+            echo "--- OOM EVENTS ---"
+            grep -E 'oom_kill|pgmajfault' /proc/vmstat
 
-        echo "--- TOP MEMORY PROCESSES ---"
-        ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -12
+            echo "--- TOP MEMORY PROCESSES ---"
+            ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -12
 
-        echo "--- ZRAM ---"
-        zramctl
+            echo "--- ZRAM ---"
+            zramctl
 
-        sleep 30
-        done
+            sleep 30
+          done
         ) &
 
+        MONITOR_PID=$!
+        trap 'kill "$MONITOR_PID" 2>/dev/null || true; wait "$MONITOR_PID" 2>/dev/null || true' EXIT
+
         SECONDS=0
+
         lunch ${{ github.event.inputs.MAKEFILE_NAME }}-bp2a-eng
-        # -jN из параметра BUILD_JOBS (было -j1 как у piano: экономит память)
+
         mka adbd ${{ github.event.inputs.BUILD_TARGET }}image -j${{ github.event.inputs.BUILD_JOBS }}
+
         echo "Сборка заняла $((SECONDS/60)) мин при -j${{ github.event.inputs.BUILD_JOBS }}"
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
+
+    - name: Find build artifacts
+      if: always()
+      run: |
+        PRODUCT="workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}"
+
+        echo "=================================="
+        echo "       AERA BUILD ARTIFACTS"
+        echo "=================================="
+
+        if [ ! -d "$PRODUCT" ]; then
+          echo "Product directory not found: $PRODUCT"
+          exit 0
+        fi
+
+        echo "=== IMG files ==="
+        find "$PRODUCT" -maxdepth 1 -type f -iname '*.img' -print
+
+        echo
+        echo "=== ZIP files ==="
+        find "$PRODUCT" -maxdepth 1 -type f -iname '*.zip' -print
+
+        echo
+        echo "=== All files in product directory ==="
+        ls -lah "$PRODUCT"
 
     - name: Upload logs on failure
       if: failure() || cancelled()
@@ -247,17 +245,17 @@ jobs:
       uses: softprops/action-gh-release@v3
       with:
         files: | 
-          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*OrangeFox*.img
-          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*OrangeFox*.zip
+          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*.img
+          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*.zip
         name: ${{ github.event.inputs.DEVICE_NAME }}-${{ github.run_id }}
         tag_name: ${{ github.run_id }}
         body: |
-          Manifest: OrangeFox ${{ github.event.inputs.FOX_BRANCH }}
+          Manifest: AERA aera-16.0
           Device: ${{ github.event.inputs.DEVICE_NAME }}
           Maintainer: unreal3579
           Target: ${{ github.event.inputs.BUILD_TARGET }}.img
       env:
-        GITHUB_TOKEN: ${{ secrets.ZIYI }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   notify:
     name: Publish Release to Telegram
@@ -266,7 +264,7 @@ jobs:
     if: needs.build.result == 'success'
     uses: unreal3579/recovery-telegram-publisher/.github/workflows/publish.yml@main
     with:
-      project: "orangefox"
+      project: "aera"
       release_tag: ${{ github.run_id }}
       destination: "production"
     secrets:
@@ -294,10 +292,10 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BRANCH: ${{ github.ref_name }}
         run: |
-          MESSAGE="❌ OrangeFox build failed!
+          MESSAGE="❌ AERA build failed!
 
           📱 Device: ${DEVICE}
-          🌿 Branch: ${BRANCH}
+          🌿 Branch: aera-16.0
           🔢 Run: ${RUN_ID}
 
           📋 <a href=\"${RUN_URL}\">View build logs</a>"
