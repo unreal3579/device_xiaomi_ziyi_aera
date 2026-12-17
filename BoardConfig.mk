@@ -73,7 +73,7 @@ goodix_health.ko focaltech_fts.ko aw882xx_dlkm.ko leds-qpnp-vibrator-ldo.ko \
 qti_battery_charger_main.ko xiaomi_touch.ko hwmon.ko cnss_prealloc.ko cnss_utils.ko \
 cnss_nl.ko mi_cnss_statistic.ko wlan_firmware_service.ko \
 qseecom-mod.ko synaptics_tcm_core_module.ko \
-qpnp_pbs.ko qcom_hv_haptics.ko swr_dlkm.ko swr_haptics_dlkm.ko"
+qpnp_pbs.ko qcom-hv-haptics.ko swr_dlkm.ko swr_haptics_dlkm.ko fts_touch_spi.ko msm_kgsl.ko"
 
 # -------- from lineage DT -------------
 # we're qcom
