@@ -36,6 +36,7 @@ PRODUCT_EXTRA_RECOVERY_KEYS += \
 
 # Enable updating of APEXes
 $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
 # Enable virtual A/B OTA
 $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/launch_with_vendor_ramdisk.mk)
@@ -62,3 +63,7 @@ BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p \
 BOARD_ROOT_EXTRA_SYMLINKS += \
     /vendor/etc/wifi/qca6750/WCNSS_qcom_cfg.ini:/vendor/firmware/wlan/qca_cld/qca6750/WCNSS_qcom_cfg.ini \
     /vendor/etc/wifi/qca6750/WCNSS_qcom_cfg.ini:/odm/firmware/wlan/qca_cld/qca6750/WCNSS_qcom_cfg.ini
+
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.hardware.egl=adreno \
+    vendor.gralloc.disable_ubwc=0

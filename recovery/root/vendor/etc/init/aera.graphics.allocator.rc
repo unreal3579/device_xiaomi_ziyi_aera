@@ -5,4 +5,3 @@ service aera-graphics-allocator /vendor/bin/hw/vendor.qti.hardware.display.alloc
     capabilities SYS_NICE
     seclabel u:r:recovery:s0
     interface android.hardware.graphics.allocator@4.0::IAllocator default
-    interface vendor.qti.hardware.display.allocator@4.0::IQtiAllocator default
