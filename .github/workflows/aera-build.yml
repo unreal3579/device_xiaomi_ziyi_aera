@@ -246,7 +246,7 @@ jobs:
       with:
         files: | 
           workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/AERA*.img
-          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/AERA.zip
+          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/AERA*.zip
         name: ${{ github.event.inputs.DEVICE_NAME }}-${{ github.run_id }}
         tag_name: ${{ github.run_id }}
         body: |
