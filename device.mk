@@ -67,3 +67,5 @@ BOARD_ROOT_EXTRA_SYMLINKS += \
 PRODUCT_VENDOR_PROPERTIES += \
     ro.hardware.egl=adreno \
     vendor.gralloc.disable_ubwc=0
+
+PRODUCT_PACKAGES += fox_audio
