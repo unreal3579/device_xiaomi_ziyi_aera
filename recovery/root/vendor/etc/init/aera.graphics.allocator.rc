@@ -1,7 +1,0 @@
-service aera-graphics-allocator /vendor/bin/hw/vendor.qti.hardware.display.allocator-service
-    class hal
-    user root
-    group root graphics
-    capabilities SYS_NICE
-    seclabel u:r:recovery:s0
-    interface android.hardware.graphics.allocator@4.0::IAllocator default
