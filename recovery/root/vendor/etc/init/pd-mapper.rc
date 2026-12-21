@@ -2,7 +2,7 @@
 # Copyright (C) 2026 chkndrp
 # SPDX-License-Identifier: Apache-2.0
 
-service vendor.pd-mapper /vendor/bin/pd-mapper
+service vendor.pd-mapper /vendor/bin/aera-pd-mapper
     user system
     group system wifi
     setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib64/hw:/system/lib64:/odm/lib64:/bin
