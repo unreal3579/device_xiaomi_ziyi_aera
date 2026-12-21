@@ -71,17 +71,16 @@ AERA_LOAD_VENDOR_MODULES := "adsp_loader_dlkm.ko rproc_qcom_common.ko q6_dlkm.ko
 qcom_q6v5_pas.ko qcom_esoc.ko qcom_sysmon.ko goodix_core.ko goodix_fod.ko \
 goodix_health.ko focaltech_fts.ko aw882xx_dlkm.ko leds-qpnp-vibrator-ldo.ko \
 qti_battery_charger_main.ko xiaomi_touch.ko hwmon.ko cnss_prealloc.ko cnss_utils.ko \
-cnss_nl.ko mi_cnss_statistic.ko wlan_firmware_service.ko pdr_interface.ko \
+cnss_nl.ko mi_cnss_statistic.ko wlan_firmware_service.ko pdr_interface.ko hdmi_dlkm.ko \
 qseecom-mod.ko synaptics_tcm_core_module.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko \
 qpnp_pbs.ko qcom-hv-haptics.ko swr_dlkm.ko swr_haptics_dlkm.ko fts_touch_spi.ko msm_kgsl.ko \
 qmi_helpers.ko q6_notifier_dlkm.ko spf_core_dlkm.ko audpkt_ion_dlkm.ko gpr_dlkm.ko \
-audio_pkt_dlkm.ko audio_prm_dlkm.ko q6_pdr_dlkm.ko pinctrl_lpi_dlkm.ko swr_dlkm.ko \
+audio_pkt_dlkm.ko audio_prm_dlkm.ko q6_pdr_dlkm.ko pinctrl_lpi_dlkm.ko \
 swr_ctrl_dlkm.ko snd_event_dlkm.ko wcd_core_dlkm.ko mbhc_dlkm.ko swr_dmic_dlkm.ko \
-wcd9xxx_dlkm.ko swr_haptics_dlkm.ko stub_dlkm.ko wsa881x_dlkm.ko machine_dlkm.ko \
+wcd9xxx_dlkm.ko stub_dlkm.ko wsa881x_dlkm.ko machine_dlkm.ko frpc-adsprpc.ko \
 lpass_cdc_wsa2_macro_dlkm.ko lpass_cdc_wsa_macro_dlkm.ko lpass_cdc_va_macro_dlkm.ko \
 lpass_cdc_rx_macro_dlkm.ko lpass_cdc_tx_macro_dlkm.ko lpass_cdc_dlkm.ko wsa883x_dlkm.ko \
-wcd938x_dlkm.ko wcd938x_slave_dlkm.ko cs35l43_dlkm.ko wcd937x_dlkm.ko wcd937x_slave_dlkm.ko \
-hdmi_dlkm.ko frpc-adsprpc.ko"
+wcd938x_dlkm.ko wcd938x_slave_dlkm.ko cs35l43_dlkm.ko wcd937x_dlkm.ko wcd937x_slave_dlkm.ko"
 
 # -------- from lineage DT -------------
 # we're qcom
