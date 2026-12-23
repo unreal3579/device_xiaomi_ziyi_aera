@@ -31,9 +31,13 @@ import /init.recovery.qcom_decrypt.rc
 import /init.recovery.wifi.rc
 
 on early-init
-    # Start Garnet's ABI-matched HIDL allocator before AERA creates EGL
-    # surfaces. Its mapper implementation remains passthrough.
-    start aera-graphics-allocator
+    #start aera-graphics-allocator
+    wait /sys/fs/selinux/enforce
+    write /sys/fs/selinux/enforce 0
+
+on early-fs
+    write /proc/sys/walt/sched_lib_name "recovery,magiskboot,Updater,updater,update_engine_sideload"
+    write /proc/sys/walt/sched_lib_mask_force 255
 
 service aera-graphics-allocator /vendor/bin/hw/vendor.qti.hardware.display.allocator-service
     class hal
@@ -51,6 +55,7 @@ service aera-pd-mapper /vendor/bin/aera-pd-mapper
     user system
     group system
     setenv LD_LIBRARY_PATH /vendor/aera-audio-abi:/vendor/aera-stock-lib64:/vendor/lib64:/system/lib64
+    stdio_to_kmsg
 
 service aera-dspservice /vendor/bin/aera-dspservice
     class hal
@@ -80,6 +85,22 @@ service aera-agm-service /vendor/bin/hw/aera-agm-service
     setenv LD_LIBRARY_PATH /vendor/aera-audio-abi:/vendor/aera-stock-lib64:/vendor/lib64:/system/lib64
     interface vendor.qti.hardware.AGMIPC@1.0::IAGM default
 
+service aera-stock-audio-hal /vendor/bin/hw/android.hardware.audio.service_64
+    class hal
+    disabled
+    oneshot
+    user root
+    group root audio system media
+    capabilities BLOCK_SUSPEND SYS_NICE
+    seclabel u:r:recovery:s0
+    setenv LD_LIBRARY_PATH /vendor/aera-audio-abi:/vendor/aera-stock-lib64:/mnt/aera-stock/odm/lib64:/vendor/lib64:/system/lib64
+    setenv ANDROID_ROOT /system
+    setenv ANDROID_DATA /data
+    interface android.hardware.audio@7.0::IDevicesFactory default
+    interface android.hardware.audio.effect@7.0::IEffectsFactory default
+    #interface vendor.qti.hardware.AGMIPC@1.0::IAGM default
+    interface vendor.qti.hardware.pal@1.0::IPAL default
+
 service aera-audio-bootstrap /system/bin/aera-audio-bootstrap
     class core
     disabled
@@ -88,31 +109,63 @@ service aera-audio-bootstrap /system/bin/aera-audio-bootstrap
     user root
     group root system audio media wakelock
 
+service aera-pdmapper-boot /system/bin/sh /system/bin/aera_pdmapper_bootstrap
+    class core
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:recovery:s0
+    stdio_to_kmsg
+
 on init
     start boot-hal-1-2
     start health-hal-2-1
 
 on fs
-    export LD_LIBRARY_PATH /system/lib64:/vendor/lib64:/vendor/lib64/hw:/system_ext/lib64
+    export LD_LIBRARY_PATH /system/lib64:/vendor/lib64:/vendor/lib64/hw
     wait /dev/block/platform/soc/${ro.boot.bootdevice}
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
     mkdir /vendor_dlkm/lib
     symlink /tmp/vendor/lib/modules /vendor_dlkm/lib/modules
     write /proc/sys/kernel/firmware_config/force_sysfs_fallback 1
+    mkdir /firmware 0755 root root
+    mount vfat /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro
+    write /proc/sys/kernel/firmware_config/force_sysfs_fallback 1
+    chmod 0660 /dev/qseecom
+    chown system drmrpc /dev/qseecom
+    chmod 0664 /dev/ion
+    chown system system /dev/ion
+    mkdir /mnt/vendor 0775 shell system
+    mkdir /mnt/vendor/persist 0775 shell system
+    mkdir /tmp/persist 0775 shell system
+    mount none /tmp/persist /mnt/vendor/persist bind rec
 
 on boot
     setprop sys.usb.config adb
 
+# Keep the audio lock until battery / soundcard setup is finished
+on property:vendor.aera.pdmapper.ready=1 && property:init.svc.aera-pd-mapper=running && property:init.svc.aera-pdmapper-boot=running
+    setprop vendor.aera.pdmapper.ready 0
+    # Load ADSP firmware for PMIC with pd-mapper already running
+    write /dev/kmsg "[aera-pdmapper-boot] init requesting ADSP boot"
+    write /sys/kernel/boot_adsp/boot 1
+
+on property:post.decrypt.modules=true
+    write /dev/kmsg "[aera-audio] post-decrypt bootstrap requested"
+    start aera-audio-bootstrap
+
 on property:twrp.modules.loaded=true
     start touch_report
+    start aera-pdmapper-boot
 
     # Mount firmware
-    mkdir /firmware
-    mount vfat /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro
+    #mkdir /firmware
+    #mount vfat /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro
 
     # Load ADSP firmware for PMIC
-    wait /sys/kernel/boot_adsp/boot
-    write /sys/kernel/boot_adsp/boot 1
+    #wait /sys/kernel/boot_adsp/boot
+    #write /sys/kernel/boot_adsp/boot 1
     wait /sys/class/power_supply/battery
     start vendor.qti.vibrator
     umount /firmware

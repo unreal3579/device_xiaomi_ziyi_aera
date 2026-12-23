@@ -3,14 +3,16 @@
 # Qualcomm WCN6750 / QCA6750
 
 # Start WLAN module loader after firmware is mounted.
-on property:twrp.modules.loaded=true && property:ro.twrp.fastbootd=0
-    start wlan_setup
-
-# Start WPSS setup after WLAN modules are loaded.
-on property:twrp.wlan.drivers.loaded=true
-    write /dev/kmsg "[wlan] WLAN modules loaded"
+on property:twrp.modules.loaded=true
+    #start wlan_setup
     setprop twrp.wlan.wpss.ready false
     start aera-wpss-setup
+
+# Start WPSS setup after WLAN modules are loaded.
+#on property:twrp.wlan.drivers.loaded=true && property:ro.twrp.fastbootd=0
+    #write /dev/kmsg "[wlan] WLAN modules loaded"
+    #setprop twrp.wlan.wpss.ready false
+    #start aera-wpss-setup
 
 # Start vendor services after WPSS is running.
 on property:twrp.wlan.wpss.ready=true

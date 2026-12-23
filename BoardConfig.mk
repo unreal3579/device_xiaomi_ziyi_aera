@@ -109,6 +109,8 @@ BOARD_RECOVERY_IMAGE_PREPARE += cp -f $(DEVICE_PATH)/recovery/root/vendor/bin/hw
 BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/vendor/etc/vintf/manifest; \
     mv -f $(TARGET_RECOVERY_ROOT_OUT)/system/etc/vintf/manifest/android.hardware.fastboot-service.example.xml $(TARGET_RECOVERY_ROOT_OUT)/vendor/etc/vintf/manifest/;
 
+BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490 $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750; ln -sfn /vendor/etc/wifi/qca6490/WCNSS_qcom_cfg.ini $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490/WCNSS_qcom_cfg.ini; ln -sfn /mnt/vendor/persist/qca6490/wlan_mac.bin $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490/wlan_mac.bin; ln -sfn /vendor/etc/wifi/qca6750/WCNSS_qcom_cfg.ini $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750/WCNSS_qcom_cfg.ini; ln -sfn /mnt/vendor/persist/qca6750/wlan_mac.bin $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750/wlan_mac.bin;
+
 # Recovery runs servicemanager in the recovery domain. Use the same domain for
 # this recovery-only HAL so it can register with that service manager.
 BOARD_RECOVERY_IMAGE_PREPARE += sed -i 's/seclabel u:r:hal_fastboot_default:s0/seclabel u:r:recovery:s0/' \
