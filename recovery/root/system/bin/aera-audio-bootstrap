@@ -341,7 +341,31 @@ if [ -e /dev/snd/controlC0 ]; then
     # If this bootstrap is called again by the browser audio bridge, do not
     # restart an opener that is already holding a successfully opened
     # IPrimaryDevice.
+    if [ "$(getprop init.svc.aera-audio-primary-opener)" = "running" ]; then
+        LOGMSG "Primary Qualcomm audio HAL opener already running"
+    else
+        rm -f /tmp/aera-audio-primary-opened
+
+        LOGMSG "Opening stock primary Qualcomm audio HAL"
+        start_init_service aera-audio-primary-opener
+
+        primary_attempt=0
+        while [ ! -e /tmp/aera-audio-primary-opened ] && \
+              [ "$(getprop init.svc.aera-audio-primary-opener)" = "running" ] && \
+              [ "${primary_attempt}" -lt 100 ]; do
+            primary_attempt=$((primary_attempt + 1))
+            sleep 0.1
+        done
+
+        [ -e /tmp/aera-audio-primary-opened ] || \
+            fail "Primary Qualcomm audio HAL did not open within 10 seconds"
+    fi
+
+    LOGMSG "Primary Qualcomm audio HAL opened"
+else
+    LOGMSG "Machine sound card still absent after 15 seconds"
 fi
+
 LOGMSG "Bootstrap complete"
 
 exit 0

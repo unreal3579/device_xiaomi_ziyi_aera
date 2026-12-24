@@ -101,6 +101,15 @@ service aera-stock-audio-hal /vendor/bin/hw/android.hardware.audio.service_64
     #interface vendor.qti.hardware.AGMIPC@1.0::IAGM default
     interface vendor.qti.hardware.pal@1.0::IPAL default
 
+service aera-audio-primary-opener /system/bin/aera-audio-primary-opener
+    class hal
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:recovery:s0
+    stdio_to_kmsg
+
 service aera-audio-bootstrap /system/bin/aera-audio-bootstrap
     class core
     disabled
