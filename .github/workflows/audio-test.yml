@@ -1,4 +1,3 @@
-
 name: AERA Audio Modules
 
 on:
@@ -24,124 +23,196 @@ on:
         description: 'MAKEFILE_NAME'
         required: true
         default: 'twrp_ziyi'
+      BUILD_TARGET:
+        description: 'BUILD_TARGET'
+        required: true
+        default: 'recovery'
+        type: choice
+        options:
+        - 'recovery'
       BUILD_JOBS:
-        description: 'Число параллельных задач (-jN)'
+        description: 'Число параллельных задач при сборке (-jN)'
         required: false
-        default: '2'
-
+        default: '1'
+      
 jobs:
-  build-audio:
+  build:
     if: github.event.repository.owner.id == github.event.sender.id
     runs-on: ubuntu-24.04
-
     permissions:
-      contents: read
-
+      contents: write
     env:
-      AERA_BUILD_DEVICE: ${{ inputs.DEVICE_NAME }}
-
+      AERA_BUILD_DEVICE: ${{ github.event.inputs.DEVICE_NAME }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+    - name: Display Run Parameters
+      run: |
+        echo "::group::User Environment Variables"
+        echo "Manifest: https://github.com/AERA-Recovery/android_manifest.git aera-16.0"
+        echo "Device Tree URL: ${{ github.event.inputs.DEVICE_TREE_URL }}"
+        echo "Device Tree Branch: ${{ github.event.inputs.DEVICE_TREE_BRANCH }}"
+        echo "Device Path: ${{ github.event.inputs.DEVICE_PATH }}"
+        echo "Device Name: ${{ github.event.inputs.DEVICE_NAME }}"
+        echo "Makefile Name: ${{ github.event.inputs.MAKEFILE_NAME }}"
+        echo "Build Target: ${{ github.event.inputs.BUILD_TARGET }}.img"
+        echo "AERA_BUILD_DEVICE: ${{ github.event.inputs.DEVICE_NAME }}"
+        echo "::endgroup::"
 
-      - name: Cleanup
-        uses: rokibhasansagar/slimhub_actions@main
+    # You might want to Checkout your repo first, but not mandatory
+    - name: Check Out
+      uses: actions/checkout@v7
 
-      - name: Prepare environment
-        run: |
+    # Cleanup The Actions Workspace Using Custom Composite Run Actions
+    - name: Cleanup
+      uses: rokibhasansagar/slimhub_actions@main
+      # That's it! Now use your normal steps
+
+    - name: Prepare the environment
+      run: |
+        sudo apt update && sudo apt upgrade -y
+        DEBIAN_FRONTEND=noninteractive sudo apt install -yq \
+            linux-modules-$(uname -r) \
+            gperf gcc-multilib gcc-10-multilib g++-multilib g++-10-multilib \
+            libc6-dev lib32ncurses-dev x11proto-core-dev libx11-dev tree lib32z-dev libgl1-mesa-dev libxml2-utils \
+            xsltproc bc ccache lib32readline-dev lib32z1-dev liblz4-tool libncurses-dev libsdl1.2-dev \
+            build-essential libgtk-3-dev libglu1-mesa-dev freeglut3-dev git libxml2 lzop pngcrush schedtool squashfs-tools \
+            imagemagick libbz2-dev lzma ncftp qemu-user-static libstdc++-10-dev libncurses6 python3 tar
+
+    - name: Install OpenJDK
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'zulu'
+        java-version: '11'
+
+    - name: Install repo
+      run: |
+        mkdir ~/bin
+        curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+        chmod a+x ~/bin/repo
+        sudo ln -sf ~/bin/repo /usr/bin/repo
+
+    - name: Initialize repo
+      run: |
+        mkdir workspace
+        cd workspace
+        echo "workspace-folder=$(pwd)" >> $GITHUB_OUTPUT
+        git config --global user.name "unreal3579"
+        git config --global user.email "unreal3579@bk.ru"
+        repo init --depth=1 -u https://github.com/AERA-Recovery/android_manifest.git -b aera-16.0
+      id: pwd
+
+    - name: Clone device tree
+      run: |
+        url="${{ github.event.inputs.DEVICE_TREE_URL }}"
+        [ -z "$url" ] && url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+        br="${{ github.event.inputs.DEVICE_TREE_BRANCH }}"
+        [ -z "$br" ] && br="${{ github.ref_name }}"
+        mkdir -p "$(dirname "${{ github.event.inputs.DEVICE_PATH }}")"
+        git clone "$url" -b "$br" ./${{ github.event.inputs.DEVICE_PATH }}
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
+    - name: Repo Sync
+      run: |
+        repo sync -j$(nproc --all) --no-tags --current-branch
+      working-directory: workspace
+
+    - name: Set Swap Space
+      uses: pierotofy/set-swap-space@master
+      with:
+        swap-size-gb: 12
+
+    - name: Set up zram
+      run: |
+        if ! sudo modprobe zram; then
           sudo apt-get update
-          DEBIAN_FRONTEND=noninteractive sudo apt-get install -yq \
-            gperf gcc-multilib g++-multilib \
-            libc6-dev lib32ncurses-dev lib32z-dev \
-            libxml2-utils xsltproc bc ccache \
-            lib32readline-dev lib32z1-dev liblz4-tool \
-            libncurses-dev build-essential \
-            git libxml2 lzop pngcrush schedtool \
-            squashfs-tools imagemagick libbz2-dev \
-            lzma qemu-user-static python3 tar curl
+          sudo apt-get install -y linux-modules-extra-$(uname -r) && sudo modprobe zram ||
+            { echo "no zram on this runner"; exit 0; }
+        fi
+        size=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) * 9 / 10 ))K
+        dev=$(sudo zramctl --find --size $size --algorithm zstd)
+        sudo mkswap $dev
+        sudo swapon -p 1000 $dev
+        swapon --show
+        free -h
 
-      - name: Install OpenJDK
-        uses: actions/setup-java@v6
-        with:
-          distribution: zulu
-          java-version: '11'
+    - name: Trim toolchain prebuilts
+      run: |
+        set -euo pipefail
+        clang=$(sed -n 's/.*ClangDefaultVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' build/soong/cc/config/global.go)
+        bindgen=$(sed -n 's/.*bindgenClangVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' build/soong/rust/bindgen.go)
+        rust=$(sed -n 's/.*RustDefaultVersion *= *"\([0-9.]*\)".*/\1/p' build/soong/rust/config/global.go)
+        echo "clang=$clang bindgen=$bindgen rust=$rust"
+        [ -n "$clang" ] && [ -n "$rust" ] || { echo "версии не найдены — ничего не удаляю"; exit 1; }
+        [ -d "prebuilts/clang/host/linux-x86/$clang" ] && [ -d "prebuilts/rust/linux-x86/$rust" ] \
+          || { echo "каталог нужной версии отсутствует — ничего не удаляю"; exit 1; }
+        (cd prebuilts/clang/host/linux-x86 && for d in */; do d=${d%/}; case "$d" in "$clang"|"$bindgen"|clang-stable|soong) ;; *) rm -rf "$d" ;; esac; done)
+        (cd prebuilts/rust && for d in */; do d=${d%/}; case "$d" in linux-x86|bootstrap|soong) ;; *) rm -rf "$d" ;; esac; done)
+        (cd prebuilts/rust/linux-x86 && for d in */; do d=${d%/}; [ "$d" = "$rust" ] || rm -rf "$d"; done)
+        echo "== после обрезки =="
+        find prebuilts/clang prebuilts/rust -name Android.bp | wc -l
+        du -sh prebuilts/clang prebuilts/rust
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
-      - name: Install repo
-        run: |
-          mkdir -p ~/bin
-          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo \
-            -o ~/bin/repo
-          chmod a+x ~/bin/repo
-          sudo ln -sf ~/bin/repo /usr/bin/repo
+    - name: Building recovery
+      run: |
+        #set +e
+        export AERA_BUILD_DEVICE=${{ github.event.inputs.DEVICE_NAME }}
+        set -e
+        source build/envsetup.sh
+        #set -e
+        export ALLOW_MISSING_DEPENDENCIES=true
+        export GOGC=50 GOMEMLIMIT=10GiB
+        #unset GOGC GOMEMLIMIT
+        # -k 0: не останавливаться на первой ошибке, собрать все ошибки за один прогон
+        export NINJA_ARGS="-k 0"
+        echo "== раннер =="; lscpu | grep -E "Model name|^CPU\(s\)"; uname -r; nproc; free -m | sed -n 1,3p
+        # Мониторинг ресурсов раз в 30 секунд
+        (
+          while true; do
+            echo
+            echo "========== $(date +%T) =========="
 
-      - name: Initialize repo
-        run: |
-          mkdir -p workspace
-          git config --global user.name "unreal3579"
-          git config --global user.email "unreal3579@bk.ru"
-          repo init --depth=1 \
-            -u https://github.com/AERA-Recovery/android_manifest.git \
-            -b aera-16.0
-        working-directory: .
+            echo "--- RAM / SWAP ---"
+            free -h
 
-      - name: Clone device tree
-        env:
-          TREE_URL: ${{ inputs.DEVICE_TREE_URL }}
-          TREE_BRANCH: ${{ inputs.DEVICE_TREE_BRANCH }}
-          DEVICE_PATH: ${{ inputs.DEVICE_PATH }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          url="$TREE_URL"
+            echo "--- MEMORY PRESSURE ---"
+            cat /proc/pressure/memory
 
-          if [ -z "$url" ]; then
-            url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
-          fi
+            echo "--- CPU PRESSURE ---"
+            cat /proc/pressure/cpu
 
-          br="$TREE_BRANCH"
-          [ -z "$br" ] && br="$GITHUB_REF_NAME"
+            echo "--- OOM EVENTS ---"
+            grep -E 'oom_kill|pgmajfault' /proc/vmstat
 
-          mkdir -p "workspace/$(dirname "$DEVICE_PATH")"
-          git clone "$url" -b "$br" "workspace/$DEVICE_PATH"
+            echo "--- TOP MEMORY PROCESSES ---"
+            ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -12
 
-      - name: Repo Sync
-        run: |
-          repo sync -j$(nproc --all) --no-tags --current-branch
-        working-directory: workspace
+            echo "--- ZRAM ---"
+            zramctl
 
-      - name: Build audio modules
-        working-directory: workspace
-        env:
-          MAKEFILE_NAME: ${{ inputs.MAKEFILE_NAME }}
-          BUILD_JOBS: ${{ inputs.BUILD_JOBS }}
-        run: |
-          set -euo pipefail
+            sleep 30
+          done
+        ) &
 
-          export AERA_BUILD_DEVICE="${{ inputs.DEVICE_NAME }}"
-          export ALLOW_MISSING_DEPENDENCIES=true
-          export GOGC=50 GOMEMLIMIT=10GiB
+        MONITOR_PID=$!
+        trap 'kill "$MONITOR_PID" 2>/dev/null || true; wait "$MONITOR_PID" 2>/dev/null || true' EXIT
 
-          source build/envsetup.sh
+        SECONDS=0
 
-          lunch "${MAKEFILE_NAME}-bp2a-eng"
+        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-bp2a-eng
 
-          echo "=================================="
-          echo "Building AERA audio modules"
-          echo "=================================="
-
-          SECONDS=0
-
-          m aera-audio-primary-opener aera-audio-bridge \
+        m aera-audio-primary-opener aera-audio-bridge \
             -j"${BUILD_JOBS}"
 
-          echo "Build completed in $((SECONDS / 60)) minutes"
-        working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+        echo "Сборка заняла $((SECONDS/60)) мин при -j${{ github.event.inputs.BUILD_JOBS }}"
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
-      - name: Collect audio modules
-        if: success()
-        working-directory: workspace
-        env:
-          DEVICE_NAME: ${{ inputs.DEVICE_NAME }}
-        run: |
+
+    - name: Collect audio modules
+      if: success()
+      working-directory: workspace
+      env:
+        DEVICE_NAME: ${{ inputs.DEVICE_NAME }}
+      run: |
           set -euo pipefail
 
           mkdir -p audio-artifacts
@@ -179,7 +250,7 @@ jobs:
 
             cp "$file" "audio-artifacts/$module"
 
-            echo "Collected: $module"
+        echo "Collected: $module"
             file "audio-artifacts/$module"
             llvm-readelf -h "audio-artifacts/$module" | head -20
           done
