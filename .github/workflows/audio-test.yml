@@ -108,52 +108,6 @@ jobs:
           repo sync -j$(nproc --all) --no-tags --current-branch
         working-directory: workspace
 
-      - name: Trim toolchain prebuilts
-        working-directory: workspace
-        run: |
-          set -euo pipefail
-
-          clang=$(sed -n 's/.*ClangDefaultVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' build/soong/cc/config/global.go)
-          bindgen=$(sed -n 's/.*bindgenClangVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' build/soong/rust/bindgen.go)
-          rust=$(sed -n 's/.*RustDefaultVersion *= *"\([0-9.]*\)".*/\1/p' build/soong/rust/config/global.go)
-
-          echo "clang=$clang bindgen=$bindgen rust=$rust"
-
-          [ -n "$clang" ] && [ -n "$rust" ] || exit 1
-
-          [ -d "prebuilts/clang/host/linux-x86/$clang" ] || exit 1
-          [ -d "prebuilts/rust/linux-x86/$rust" ] || exit 1
-
-          (
-            cd prebuilts/clang/host/linux-x86
-            for d in */; do
-              d=${d%/}
-              case "$d" in
-                "$clang"|"$bindgen"|clang-stable|soong) ;;
-                *) rm -rf "$d" ;;
-              esac
-            done
-          )
-
-          (
-            cd prebuilts/rust
-            for d in */; do
-              d=${d%/}
-              case "$d" in
-                linux-x86|bootstrap|soong) ;;
-                *) rm -rf "$d" ;;
-              esac
-            done
-          )
-
-          (
-            cd prebuilts/rust/linux-x86
-            for d in */; do
-              d=${d%/}
-              [ "$d" = "$rust" ] || rm -rf "$d"
-            done
-          )
-
       - name: Build audio modules
         working-directory: workspace
         env:
