@@ -17,8 +17,8 @@
 using ::android::sp;
 using ::android::hardware::Return;
 using ::android::hardware::audio::V7_0::Result;
-using ::android::hardware::audio::V7_1::IDevicesFactory;
-using ::android::hardware::audio::V7_1::IPrimaryDevice;
+using ::android::hardware::audio::V7_0::IDevicesFactory;
+using ::android::hardware::audio::V7_0::IPrimaryDevice;
 
 namespace {
 
@@ -44,7 +44,7 @@ int main() {
     Result result = Result::NOT_INITIALIZED;
     sp<IPrimaryDevice> primary;
 
-    Return<void> transaction = factory->openPrimaryDevice_7_1(
+    Return<void> transaction = factory->openPrimaryDevice_7_0(
         [&](Result callback_result, const sp<IPrimaryDevice>& callback_device) {
             result = callback_result;
             primary = callback_device;
@@ -52,7 +52,7 @@ int main() {
 
     if (!transaction.isOk()) {
         std::fprintf(stderr,
-                     "AERA audio primary: openPrimaryDevice_7_1 binder call failed\n");
+                     "AERA audio primary: openPrimaryDevice_7_0 binder call failed\n");
         return 70;
     }
 
