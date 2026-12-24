@@ -153,6 +153,8 @@ jobs:
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Building recovery
+      env:
+        BUILD_JOBS: ${{ inputs.BUILD_JOBS }}
       run: |
         #set +e
         export AERA_BUILD_DEVICE=${{ github.event.inputs.DEVICE_NAME }}
@@ -208,73 +210,43 @@ jobs:
 
 
     - name: Collect audio modules
-      if: success()
       working-directory: workspace
       env:
         DEVICE_NAME: ${{ inputs.DEVICE_NAME }}
       run: |
-          set -euo pipefail
+        set -euo pipefail
+        mkdir -p audio-artifacts
+        PRODUCT="out/target/product/${DEVICE_NAME}"
 
-          mkdir -p audio-artifacts
+        for module in aera-audio-primary-opener aera-audio-bridge; do
+          file="$PRODUCT/recovery/root/system/bin/$module"
+          if [ ! -f "$file" ]; then
+            echo "::error::Binary not found: $file"
+            exit 1
+          fi
+          cp "$file" audio-artifacts/
+          file "audio-artifacts/$module"
+        done
 
-          PRODUCT="out/target/product/${DEVICE_NAME}"
+        ls -lh audio-artifacts/
 
-          MODULES=(
-            aera-audio-primary-opener
-            aera-audio-bridge
-          )
+    - name: Upload audio modules
+      if: success()
+      uses: actions/upload-artifact@v4
+      with:
+        name: AERA-Audio-${{ inputs.DEVICE_NAME }}-${{ github.run_id }}
+        path: workspace/audio-artifacts/
+        if-no-files-found: error
+        retention-days: 14
 
-          for module in "${MODULES[@]}"; do
-            echo "Searching for $module"
-
-            file="$PRODUCT/recovery/root/system/bin/$module"
-
-            if [ ! -f "$file" ]; then
-              file="$PRODUCT/recovery/root/vendor/bin/$module"
-            fi
-
-            if [ ! -f "$file" ]; then
-              file="$PRODUCT/system/bin/$module"
-            fi
-
-            if [ ! -f "$file" ]; then
-              file="$PRODUCT/vendor/bin/$module"
-            fi
-
-            if [ ! -f "$file" ]; then
-              echo "::error::Binary not found: $module"
-              find out/soong/.intermediates \
-                -type f -name "$module" -print
-              exit 1
-            fi
-
-            cp "$file" "audio-artifacts/$module"
-
-        echo "Collected: $module"
-            file "audio-artifacts/$module"
-            llvm-readelf -h "audio-artifacts/$module" | head -20
-          done
-
-          echo "===== FINAL ARTIFACTS ====="
-          ls -lh audio-artifacts/
-
-      - name: Upload audio modules
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: AERA-Audio-${{ inputs.DEVICE_NAME }}-${{ github.run_id }}
-          path: workspace/audio-artifacts/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload build logs on failure
-        if: failure() || cancelled()
-        uses: actions/upload-artifact@v4
-        with:
-          name: AERA-Audio-Logs-${{ github.run_id }}
-          path: |
-            workspace/out/error.log
-            workspace/out/verbose.log.gz
-          if-no-files-found: ignore
-          retention-days: 7
+    - name: Upload build logs on failure
+      if: failure() || cancelled()
+      uses: actions/upload-artifact@v4
+      with:
+        name: AERA-Audio-Logs-${{ github.run_id }}
+        path: |
+          workspace/out/error.log
+          workspace/out/verbose.log.gz
+        if-no-files-found: ignore
+        retention-days: 7
 
