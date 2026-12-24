@@ -58,9 +58,6 @@ struct PalStreamInfo {
   bool is_streaming;
   int32_t loopback_type;
   int32_t tx_proxy_type;
-  int32_t rx_proxy_type;
-  int32_t haptics_type;
-  bool is_bit_perfect;
 };
 
 union PalStreamInfoUnion {
@@ -95,7 +92,7 @@ struct PalStreamAttributes {
   int32_t direction;
   PalMediaConfig input;
   PalMediaConfig output;
-  char* address;
+  bool is_combo_headset_active;
 };
 
 struct PalDevice {
@@ -127,8 +124,8 @@ struct PalBuffer {
   uint64_t frame_index;
 };
 
-static_assert(sizeof(PalStreamAttributes) == 232);
-static_assert(offsetof(PalStreamAttributes, input) == 64);
+static_assert(sizeof(PalStreamAttributes) == 224);
+static_assert(offsetof(PalStreamAttributes, input) == 56);
 static_assert(sizeof(PalDevice) == 476);
 static_assert(sizeof(PalBuffer) == 80);
 
