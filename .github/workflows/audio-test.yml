@@ -134,6 +134,7 @@ jobs:
             -j"${BUILD_JOBS}"
 
           echo "Build completed in $((SECONDS / 60)) minutes"
+        working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
       - name: Collect audio modules
         if: success()
