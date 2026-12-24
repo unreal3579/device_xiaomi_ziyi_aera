@@ -68,4 +68,9 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.hardware.egl=adreno \
     vendor.gralloc.disable_ubwc=0
 
+# Audio Bridge
+PRODUCT_PACKAGES += \
+    aera-audio-bridge \
+    aera-audio-primary-opener
+
 PRODUCT_PACKAGES += fox_audio
