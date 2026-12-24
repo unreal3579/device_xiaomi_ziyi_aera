@@ -20,7 +20,6 @@ cc_binary {
     srcs: ["aera_audio_primary_opener.cpp"],
     shared_libs: [
         "android.hardware.audio@7.0",
-        "android.hardware.audio@7.1",
         "libhidlbase",
         "libutils",
     ],
