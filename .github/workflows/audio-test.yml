@@ -1,0 +1,254 @@
+
+name: AERA Audio Modules
+
+on:
+  workflow_dispatch:
+    inputs:
+      DEVICE_TREE_URL:
+        description: 'URL дерева устройства (пусто = этот репозиторий)'
+        required: false
+        default: ''
+      DEVICE_TREE_BRANCH:
+        description: 'Ветка дерева устройства (пусто = ветка запуска)'
+        required: false
+        default: ''
+      DEVICE_PATH:
+        description: 'DEVICE_PATH'
+        required: true
+        default: 'device/xiaomi/ziyi'
+      DEVICE_NAME:
+        description: 'DEVICE_NAME'
+        required: true
+        default: 'ziyi'
+      MAKEFILE_NAME:
+        description: 'MAKEFILE_NAME'
+        required: true
+        default: 'twrp_ziyi'
+      BUILD_JOBS:
+        description: 'Число параллельных задач (-jN)'
+        required: false
+        default: '2'
+
+jobs:
+  build-audio:
+    if: github.event.repository.owner.id == github.event.sender.id
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+
+    env:
+      AERA_BUILD_DEVICE: ${{ inputs.DEVICE_NAME }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Cleanup
+        uses: rokibhasansagar/slimhub_actions@main
+
+      - name: Prepare environment
+        run: |
+          sudo apt-get update
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -yq \
+            gperf gcc-multilib g++-multilib \
+            libc6-dev lib32ncurses-dev lib32z-dev \
+            libxml2-utils xsltproc bc ccache \
+            lib32readline-dev lib32z1-dev liblz4-tool \
+            libncurses-dev build-essential \
+            git libxml2 lzop pngcrush schedtool \
+            squashfs-tools imagemagick libbz2-dev \
+            lzma qemu-user-static python3 tar curl
+
+      - name: Install OpenJDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '11'
+
+      - name: Install repo
+        run: |
+          mkdir -p ~/bin
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo \
+            -o ~/bin/repo
+          chmod a+x ~/bin/repo
+          sudo ln -sf ~/bin/repo /usr/bin/repo
+
+      - name: Initialize repo
+        run: |
+          mkdir -p workspace
+          git config --global user.name "unreal3579"
+          git config --global user.email "unreal3579@bk.ru"
+          repo init --depth=1 \
+            -u https://github.com/AERA-Recovery/android_manifest.git \
+            -b aera-16.0
+        working-directory: .
+
+      - name: Clone device tree
+        env:
+          TREE_URL: ${{ inputs.DEVICE_TREE_URL }}
+          TREE_BRANCH: ${{ inputs.DEVICE_TREE_BRANCH }}
+          DEVICE_PATH: ${{ inputs.DEVICE_PATH }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="$TREE_URL"
+
+          if [ -z "$url" ]; then
+            url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          fi
+
+          br="$TREE_BRANCH"
+          [ -z "$br" ] && br="$GITHUB_REF_NAME"
+
+          mkdir -p "workspace/$(dirname "$DEVICE_PATH")"
+          git clone "$url" -b "$br" "workspace/$DEVICE_PATH"
+
+      - name: Repo Sync
+        run: |
+          repo sync -j$(nproc --all) --no-tags --current-branch
+        working-directory: workspace
+
+      - name: Trim toolchain prebuilts
+        working-directory: workspace
+        run: |
+          set -euo pipefail
+
+          clang=$(sed -n 's/.*ClangDefaultVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' build/soong/cc/config/global.go)
+          bindgen=$(sed -n 's/.*bindgenClangVersion *= *"\(clang-r[0-9a-z]*\)".*/\1/p' build/soong/rust/bindgen.go)
+          rust=$(sed -n 's/.*RustDefaultVersion *= *"\([0-9.]*\)".*/\1/p' build/soong/rust/config/global.go)
+
+          echo "clang=$clang bindgen=$bindgen rust=$rust"
+
+          [ -n "$clang" ] && [ -n "$rust" ] || exit 1
+
+          [ -d "prebuilts/clang/host/linux-x86/$clang" ] || exit 1
+          [ -d "prebuilts/rust/linux-x86/$rust" ] || exit 1
+
+          (
+            cd prebuilts/clang/host/linux-x86
+            for d in */; do
+              d=${d%/}
+              case "$d" in
+                "$clang"|"$bindgen"|clang-stable|soong) ;;
+                *) rm -rf "$d" ;;
+              esac
+            done
+          )
+
+          (
+            cd prebuilts/rust
+            for d in */; do
+              d=${d%/}
+              case "$d" in
+                linux-x86|bootstrap|soong) ;;
+                *) rm -rf "$d" ;;
+              esac
+            done
+          )
+
+          (
+            cd prebuilts/rust/linux-x86
+            for d in */; do
+              d=${d%/}
+              [ "$d" = "$rust" ] || rm -rf "$d"
+            done
+          )
+
+      - name: Build audio modules
+        working-directory: workspace
+        env:
+          MAKEFILE_NAME: ${{ inputs.MAKEFILE_NAME }}
+          BUILD_JOBS: ${{ inputs.BUILD_JOBS }}
+        run: |
+          set -euo pipefail
+
+          export AERA_BUILD_DEVICE="${{ inputs.DEVICE_NAME }}"
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export GOGC=50 GOMEMLIMIT=10GiB
+
+          source build/envsetup.sh
+
+          lunch "${MAKEFILE_NAME}-bp2a-eng"
+
+          echo "=================================="
+          echo "Building AERA audio modules"
+          echo "=================================="
+
+          SECONDS=0
+
+          m aera-audio-primary-opener aera-audio-bridge \
+            -j"${BUILD_JOBS}"
+
+          echo "Build completed in $((SECONDS / 60)) minutes"
+
+      - name: Collect audio modules
+        if: success()
+        working-directory: workspace
+        env:
+          DEVICE_NAME: ${{ inputs.DEVICE_NAME }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p audio-artifacts
+
+          PRODUCT="out/target/product/${DEVICE_NAME}"
+
+          MODULES=(
+            aera-audio-primary-opener
+            aera-audio-bridge
+          )
+
+          for module in "${MODULES[@]}"; do
+            echo "Searching for $module"
+
+            file="$PRODUCT/recovery/root/system/bin/$module"
+
+            if [ ! -f "$file" ]; then
+              file="$PRODUCT/recovery/root/vendor/bin/$module"
+            fi
+
+            if [ ! -f "$file" ]; then
+              file="$PRODUCT/system/bin/$module"
+            fi
+
+            if [ ! -f "$file" ]; then
+              file="$PRODUCT/vendor/bin/$module"
+            fi
+
+            if [ ! -f "$file" ]; then
+              echo "::error::Binary not found: $module"
+              find out/soong/.intermediates \
+                -type f -name "$module" -print
+              exit 1
+            fi
+
+            cp "$file" "audio-artifacts/$module"
+
+            echo "Collected: $module"
+            file "audio-artifacts/$module"
+            llvm-readelf -h "audio-artifacts/$module" | head -20
+          done
+
+          echo "===== FINAL ARTIFACTS ====="
+          ls -lh audio-artifacts/
+
+      - name: Upload audio modules
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AERA-Audio-${{ inputs.DEVICE_NAME }}-${{ github.run_id }}
+          path: workspace/audio-artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs on failure
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AERA-Audio-Logs-${{ github.run_id }}
+          path: |
+            workspace/out/error.log
+            workspace/out/verbose.log.gz
+          if-no-files-found: ignore
+          retention-days: 7
+
