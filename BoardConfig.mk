@@ -109,12 +109,12 @@ BOARD_RECOVERY_IMAGE_PREPARE += cp -f $(DEVICE_PATH)/recovery/root/vendor/bin/hw
 BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/vendor/etc/vintf/manifest; \
     mv -f $(TARGET_RECOVERY_ROOT_OUT)/system/etc/vintf/manifest/android.hardware.fastboot-service.example.xml $(TARGET_RECOVERY_ROOT_OUT)/vendor/etc/vintf/manifest/;
 
-BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490 $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750; ln -sfn /vendor/etc/wifi/qca6490/WCNSS_qcom_cfg.ini $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490/WCNSS_qcom_cfg.ini; ln -sfn /mnt/vendor/persist/qca6490/wlan_mac.bin $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490/wlan_mac.bin; ln -sfn /vendor/etc/wifi/qca6750/WCNSS_qcom_cfg.ini $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750/WCNSS_qcom_cfg.ini; ln -sfn /mnt/vendor/persist/qca6750/wlan_mac.bin $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750/wlan_mac.bin;
+BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490 $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750; ln -sfn /vendor/etc/wifi/qca6490/WCNSS_qcom_cfg.ini $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490/WCNSS_qcom_cfg.ini; ln -sfn /mnt/vendor/persist/qca6490/wlan_mac.bin $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6490/wlan_mac.bin; ln -sfn /vendor/etc/wifi/qca6750/WCNSS_qcom_cfg.ini $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750/WCNSS_qcom_cfg.ini; ln -sfn /mnt/vendor/persist/qca6750/wlan_mac.bin $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware/wlan/qca_cld/qca6750/wlan_mac.bin; ln -sfn /vendor/lib64/hw/gyro_fusion_interface.so $(TARGET_RECOVERY_ROOT_OUT)/system/lib64/gyro_fusion_interface.so; ln -sfn /vendor/lib64/libar-pal.so $(TARGET_RECOVERY_ROOT_OUT)/vendor/aera-audio-abi/libar-pal.so; ln -sfn /vendor/lib64/libaudioroute.so $(TARGET_RECOVERY_ROOT_OUT)/vendor/aera-audio-abi/libaudioroute.so; ln -sfn /vendor/lib64/libpalclient.so $(TARGET_RECOVERY_ROOT_OUT)/vendor/aera-audio-abi/libpalclient.so; ln -sfn /system/lib64/libtinyalsa.so $(TARGET_RECOVERY_ROOT_OUT)/vendor/aera-audio-abi/libtinyalsa.so; ln -sfn /vendor/lib64/vendor.qti.hardware.pal@1.0-impl.so $(TARGET_RECOVERY_ROOT_OUT)/vendor/aera-audio-abi/vendor.qti.hardware.pal@1.0-impl.so; ln -sfn /vendor/lib64/vendor.qti.hardware.pal@1.0.so $(TARGET_RECOVERY_ROOT_OUT)/vendor/aera-audio-abi/vendor.qti.hardware.pal@1.0.so;
 
 # Recovery runs servicemanager in the recovery domain. Use the same domain for
 # this recovery-only HAL so it can register with that service manager.
 BOARD_RECOVERY_IMAGE_PREPARE += sed -i 's/seclabel u:r:hal_fastboot_default:s0/seclabel u:r:recovery:s0/' \
-    $(TARGET_RECOVERY_ROOT_OUT)/system/etc/init/android.hardware.fastboot-service.example_recovery.rc;
+    $(TARGET_RECOVERY_ROOT_OUT)/system/etc/init/android.hardware.fastboot-service.example_recovery.rc
 
 AERA_POST_DECRYPT_MODULES := "cnss_prealloc.ko cnss_nl.ko wlan_firmware_service.ko cnss_utils.ko icnss2.ko rmnet_perf.ko rmnet_shs.ko rmnet_aps.ko rmnet_offload.ko rmnet_perf_tether.ko rmnet_wlan.ko rmnet_core.ko rmnet_ctl.ko gsim.ko ipam.ko qca_cld3_qca6750.ko"
 #
@@ -144,5 +144,3 @@ AERA_INCLUDE_FASTBOOTD := true
 AERA_UI_ADAPTIVE_RESOLUTION := true
 AERA_FRAMERATE := 120
 AERA_DEFAULT_LANGUAGE := ru
-
-BOARD_RECOVERY_IMAGE_PREPARE += true

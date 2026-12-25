@@ -192,6 +192,19 @@ bind_file_read_only "${SYSTEM_LIB64}/libbinder.so" \
 bind_file_read_only "${SYSTEM_LIB64}/libbinder_ndk.so" \
     "${AUDIO_ABI}/libbinder_ndk.so"
 
+# HyperOS libaudiocloudctrl.so expects the HyperOS tinyxml2 object layout.
+# The active ROM may provide an incompatible PixelOS libtinyxml2.so.
+bind_file_read_only \
+    "${AUDIO_ABI}/libtinyxml2.so" \
+    "${STOCK_LIB64}/libtinyxml2.so"
+bind_file_read_only \
+    "${AUDIO_ABI}/libutils.so" \
+    "${STOCK_LIB64}/libutils.so"
+bind_file_read_only \
+    "${AUDIO_ABI}/libhidlbase.so" \
+    "${STOCK_LIB64}/libhidlbase.so"
+LOGMSG "HyperOS-compatible exposed"
+
 # Xiaomi's Awinic audio extension loads calibration support using the absolute
 # /odm/lib64/libawcal.so path, so expose the active slot's complete ODM tree.
 mkdir -p /odm

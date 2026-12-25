@@ -1,0 +1,8 @@
+service health-hal-2-1 /system/bin/android.hardware.health@2.1-service
+    disabled
+    user root
+    group root
+    capabilities WAKE_ALARM
+    file /dev/kmsg w
+    setenv LD_LIBRARY_PATH /vendor/aera-lib-health:/vendor/lib64:/system/lib64
+    seclabel u:r:recovery:s0
