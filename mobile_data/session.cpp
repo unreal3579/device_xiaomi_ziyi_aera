@@ -386,7 +386,7 @@ void Session::StartModem() {
   modem=ModemPath();
   if(Read(modem+"/state")!="offline")throw std::runtime_error("The modem is already running outside AERA mobile data; reboot recovery first");
   Log("Loading the RMNET modules (no network routes changed)");
-  Module("gsim");Module("ipa_fmwk");Module("ipam");Module("rmnet_ctl");Module("ipanetm");Module("rmnet_core");
+  Module("gsim");Module("ipa_fmwk");Module("ipam");Module("rmnet_ctl");Module("ipanetm");Module("rmnet_core");Module("rndisipam");Module("ipa_clientsm");
   Log("Mounting the active-slot modem partition read-only");
   PrepareFirmware();CheckCancelled();
   Log("Validated image/modem.mdt; starting RMTFS and TFTP helpers");

@@ -95,7 +95,7 @@ int Main(int argc,char **argv) {
     property_get("ro.aera.boot",recovery,"");
     property_get("ro.boot.hardware.sku",sku,"");
     property_get("ro.boot.slot_suffix",slot,"");
-    bool ok=strcmp(recovery,"1")==0&&strcmp(sku,"ziyi")==0;
+    bool ok=strcmp(recovery,"1")==0&&strcmp(sku,"ziyigl")==0;
     printf("AERA recovery / ziyi: %s\n",ok?"yes":"no");
     const auto modem=ModemPath();
     const bool mss=!modem.empty()&&Read(modem+"/state")=="offline";
@@ -114,7 +114,7 @@ int Main(int argc,char **argv) {
     struct stat firmware{};
     const bool have_fw=valid_slot&&stat(fw.c_str(),&firmware)==0&&S_ISBLK(firmware.st_mode);
     printf("Active-slot modem partition: %s\n",have_fw?"present":"missing");ok&=have_fw;
-    for(const auto *module:{"gsim","ipa_fmwk","ipam","rmnet_ctl","ipanetm","rmnet_core"}) {
+    for(const auto *module:{"gsim","ipa_fmwk","ipam","rmnet_ctl","ipanetm","rmnet_core","rndisipam","ipa_clientsm"}) {
       bool found=access((std::string("/sys/module/")+module).c_str(),F_OK)==0;
       for(const auto *root:{"/tmp/vendor_dlkm/lib/modules","/vendor_dlkm/lib/modules",
             "/tmp/vendor/lib/modules","/vendor/lib/modules","/lib/modules"})

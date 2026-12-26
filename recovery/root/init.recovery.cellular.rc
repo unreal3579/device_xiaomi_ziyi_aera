@@ -1,5 +1,5 @@
 # Qualcomm cellular data is started by the AERA UI, not during recovery boot.
-service aera-peridot-cellular /system/bin/aera-cellular-provider
+service aera-ziyi-cellular /system/bin/aera-cellular-provider
     class main
     disabled
     oneshot
@@ -9,4 +9,4 @@ service aera-peridot-cellular /system/bin/aera-cellular-provider
     stdio_to_kmsg
 
 on property:twrp.modules.loaded=true
-    start aera-peridot-cellular
+    start aera-ziyi-cellular
