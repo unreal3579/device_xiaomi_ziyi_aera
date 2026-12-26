@@ -73,4 +73,6 @@ PRODUCT_PACKAGES += \
     aera-audio-bridge \
     aera-audio-primary-opener
 
-PRODUCT_PACKAGES += fox_audio
+# Mobile data
+PRODUCT_PACKAGES += \
+    aera-cellular-provider

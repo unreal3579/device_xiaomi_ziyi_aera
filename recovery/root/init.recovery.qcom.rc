@@ -29,6 +29,7 @@
 import /init.recovery.qcom_decrypt.rc
 
 import /init.recovery.wifi.rc
+import /init.recovery.cellular.rc
 
 on early-init
     #start aera-graphics-allocator
