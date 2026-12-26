@@ -141,7 +141,7 @@ int Main(int argc,char **argv) {
   char mode[PROPERTY_VALUE_MAX]{},sku[PROPERTY_VALUE_MAX]{};
   property_get("ro.aera.boot",mode,"");
   property_get("ro.boot.hardware.sku",sku,"");
-  if(strcmp(mode,"1")||strcmp(sku,"ziyi"))return 1;
+  if(strcmp(mode,"1")||strcmp(sku,"ziyigl"))return 1;
   umask(0077);
   if(mkdir(kDirectory,0700)&&errno!=EEXIST)return 1;
   struct statfs fs{};if(statfs(kDirectory,&fs)||
