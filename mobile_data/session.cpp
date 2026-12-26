@@ -2,6 +2,8 @@
 #include "session.hpp"
 
 namespace aera::mobile::ziyi {
+static constexpr const char *kResolverStage =
+    "/tmp/aera-cellular/resolv.conf";
 std::map<unsigned,std::string> Session::SimIdentities(QmiClient &uim) {
   std::map<unsigned,std::string> out;
   for(const auto &entry:ParseSimIdentifiers(Field(uim.Call(0x47,{},5,&cancel),0x10)))
@@ -203,21 +205,71 @@ void Session::Dns() {
   char value[PROPERTY_VALUE_MAX];
   property_get("net.dns1",value,"");old_dns[0]=value;
   property_get("net.dns2",value,"");old_dns[1]=value;
-  if(!Write("/etc/resolv.conf",own_resolv+"\n",O_WRONLY|O_CREAT|O_TRUNC,0644))
-    throw std::runtime_error("Cannot configure mobile DNS");
-  property_set("net.dns1",dns1.c_str());property_set("net.dns2",dns2.c_str());dns_owned=true;
+  // Prepare a writable resolver file in recovery RAM.
+  if(!old_resolv_exists)
+    throw std::runtime_error("Recovery resolver file does not exist");
+
+  if(!Write(kResolverStage,own_resolv+"\n",
+            O_WRONLY|O_CREAT|O_TRUNC,0644))
+    throw std::runtime_error("Cannot prepare temporary mobile DNS resolver");
+
+  // Overlay the read-only system resolver with the writable tmpfs file.
+  if(mount(kResolverStage,"/etc/resolv.conf",nullptr,MS_BIND,nullptr)) {
+    const int error=errno;
+    unlink(kResolverStage);
+    throw std::runtime_error(
+        "Cannot mount temporary mobile DNS resolver (errno "+
+        std::to_string(error)+")");
+  }
+  resolver_mounted=true;
+
+  if(!Write("/etc/resolv.conf",own_resolv+"\n",
+            O_WRONLY|O_TRUNC)) {
+    const int error=errno;
+    if(!umount("/etc/resolv.conf")) {
+      resolver_mounted=false;
+      unlink(kResolverStage);
+    }
+    throw std::runtime_error(
+        "Cannot configure mobile DNS (errno "+
+        std::to_string(error)+")");
+  }
+
+  property_set("net.dns1",dns1.c_str());
+  property_set("net.dns2",dns2.c_str());
+  dns_owned=true;
 }
 void Session::RestoreDns() {
-  if(!dns_owned)return;
-  if(Read("/etc/resolv.conf")==own_resolv) {
-    if(old_resolv_exists)Write("/etc/resolv.conf",old_resolv+"\n",O_WRONLY|O_TRUNC);
-    // Keep the inode stable for read-only resolver mounts in plugin jails.
-    else Write("/etc/resolv.conf","",O_WRONLY|O_TRUNC);
+  if(!dns_owned&&!resolver_mounted)return;
+
+  if(dns_owned) {
+    if(Read("/etc/resolv.conf")==own_resolv) {
+      if(old_resolv_exists)
+        Write("/etc/resolv.conf",old_resolv+"\n",O_WRONLY|O_TRUNC);
+      else
+        Write("/etc/resolv.conf","",O_WRONLY|O_TRUNC);
+    }
+
+    char value[PROPERTY_VALUE_MAX];
+    property_get("net.dns1",value,"");
+    if(value==dns1)
+      property_set("net.dns1",old_dns[0].c_str());
+
+    property_get("net.dns2",value,"");
+    if(value==dns2)
+      property_set("net.dns2",old_dns[1].c_str());
+
+    dns_owned=false;
   }
-  char value[PROPERTY_VALUE_MAX];
-  property_get("net.dns1",value,"");if(value==dns1)property_set("net.dns1",old_dns[0].c_str());
-  property_get("net.dns2",value,"");if(value==dns2)property_set("net.dns2",old_dns[1].c_str());
-  dns_owned=false;
+
+  if(resolver_mounted) {
+    if(umount("/etc/resolv.conf"))
+      throw std::runtime_error("Cannot release mobile DNS resolver mount");
+
+    resolver_mounted=false;
+  }
+
+  unlink(kResolverStage);
 }
 void Session::WatchNetwork() {
   // Route/DNS handover must not wait for NAS/WDS requests to finish

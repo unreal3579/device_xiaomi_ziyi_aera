@@ -9,7 +9,7 @@ struct Session {
   std::string modem,firmware,firmware_mount,old_firmware_path,old_resolv,own_resolv,dns1,dns2;
   std::array<std::string,2> old_dns;
   pid_t rmtfs=-1,tftp=-1;
-  bool modem_owned=false,link_owned=false,firmware_mounted=false,dns_owned=false,firmware_path_changed=false;
+  bool modem_owned=false,link_owned=false,firmware_mounted=false,dns_owned=false,resolver_mounted=false,firmware_path_changed=false;
   bool old_resolv_exists=false;
   bool established=false;
   std::thread network_worker;
