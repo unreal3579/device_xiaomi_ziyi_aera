@@ -231,6 +231,30 @@ jobs:
         echo "=== All files in product directory ==="
         ls -lah "$PRODUCT"
 
+    - name: Rename build artifacts with date
+      if: success()
+      run: |
+        set -euo pipefail
+
+        PRODUCT="workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}"
+        BUILD_DATE=$(TZ=Europe/Moscow date +%Y%m%d)
+
+        echo "Build date: ${BUILD_DATE}"
+
+        cd "$PRODUCT"
+
+        shopt -s nullglob
+
+        for file in AERA*.img AERA*.zip; do
+          new_name="${file%.*}-${BUILD_DATE}.${file##*.}"
+
+          echo "Renaming: ${file} -> ${new_name}"
+          mv -- "$file" "$new_name"
+        done
+
+        echo "=== Renamed artifacts ==="
+        ls -lh AERA*
+
     - name: Upload logs on failure
       if: failure() || cancelled()
       uses: actions/upload-artifact@v4
