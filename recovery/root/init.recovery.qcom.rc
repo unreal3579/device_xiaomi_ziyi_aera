@@ -74,7 +74,7 @@ service aera-audioadsprpcd /vendor/bin/aera-audioadsprpcd audiopd
     seclabel u:r:recovery:s0
     user media
     group media
-    setenv LD_LIBRARY_PATH /vendor/aera-audio-abi:/vendor/aera-stock-lib64:/vendor/lib64:/system/lib64
+    setenv LD_LIBRARY_PATH /vendor/aera-audioadsprpcd-lib:/vendor/aera-audio-abi:/vendor/aera-stock-lib64:/vendor/lib64:/system/lib64
 
 service aera-agm-service /vendor/bin/hw/aera-agm-service
     class hal
